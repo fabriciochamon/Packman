@@ -7,6 +7,7 @@ dpg.create_context()
 utils.init_packman_user_folder()
 prefs = utils.load_prefs()
 packages_per_row = 3
+packages_btn_width = 250
 houdini_versions_per_row = 4
 glb = {}
 
@@ -90,6 +91,7 @@ def show_project_window(sender=None, app_data=None, user_data=None, edit=False, 
 		glb['houdini_product'] = config['houdini_product']
 		glb['packages'] = config['packages']
 		glb['archived'] = config['archived']
+		if 'ocio' in config: glb['ocio'] = config['ocio']
 		dpg.set_value('project_name', config['name'])
 		for btn_grp in button_groups:
 			toggle_off_all_buttons(btn_grp)
@@ -105,11 +107,12 @@ def show_project_window(sender=None, app_data=None, user_data=None, edit=False, 
 					buttons.extend(dpg.get_item_children(f'grp_{btn_grp}_{i}')[1])
 			else:
 				buttons = dpg.get_item_children(f'grp_{btn_grp}')[1]
-				
+			
 			for btn in buttons:
 				value = dpg.get_item_user_data(btn)[1]
 				if value in glb[btn_grp]:
 					dpg.bind_item_theme(btn, 'toogle_ON')
+			
 		
 	dpg.show_item('add_project_win')
 	size_item('add_project_win', 0.8, 0.8)
@@ -140,9 +143,11 @@ def launch_config(sender, app_data, user_data):
 	packages_path = os.path.join(packman_home, subfolder, config['name'].replace(' ', '_'))
 
 	# environment setup
+	#env['HOUDINI_SPLASH_FILE'] = ''
 	env['HOUDINI_PACKAGE_DIR'] = packages_path
 	env['HOUDINI_SPLASH_MESSAGE'] = f'Packman enviroment: \"{config["name"]}\"'
-	#env['HOUDINI_SPLASH_FILE'] = ''
+	if 'ocio' in config.keys() and os.path.isfile(config['ocio']):
+		env['OCIO'] = config['ocio']
 
 	# windows
 	if os.name == 'nt':
@@ -273,6 +278,11 @@ def rebuild_config_list():
 				with dpg.tooltip(parent=btn_load, delay=0.4):
 					dpg.add_text(utils.format_config_display(config), indent=20)
 
+def load_ocio_file(sender, data):
+	global glb
+	ocio = data['file_path_name'].replace('\\', '/')
+	dpg.set_value('ocio_config', ocio)
+	glb['ocio']=ocio
 
 # --------- CALLBACKS --------- #
 
@@ -281,10 +291,10 @@ def rebuild_config_list():
 # set UI font
 with dpg.font_registry():
 	font_path = utils.get_path('./font/Zain-Regular.ttf')
-	font_small  = dpg.add_font(font_path, 26)
-	font_medium = dpg.add_font(font_path, 30)
-	font_large  = dpg.add_font(font_path, 40)
-	font_big    = dpg.add_font(font_path, 50)
+	font_small  = dpg.add_font(font_path, 22)
+	font_medium = dpg.add_font(font_path, 24)
+	font_large  = dpg.add_font(font_path, 30)
+	font_big    = dpg.add_font(font_path, 40)
 dpg.bind_font(font_medium)
 
 # load UI images
@@ -392,7 +402,7 @@ with dpg.window(width=600, height=600, pos=(50,50), show=False, tag='add_project
 
 	# Houdini product
 	with dpg.collapsing_header(label='Houdini product', default_open=True):
-		houdini_products = ['FX', 'Core', 'Indie']
+		houdini_products = ['Indie', 'Core', 'FX']
 		multi_selection = False
 		with dpg.group(horizontal=True, tag='grp_houdini_product'):
 			for i, item in enumerate(houdini_products):
@@ -410,8 +420,21 @@ with dpg.window(width=600, height=600, pos=(50,50), show=False, tag='add_project
 			if (i%packages_per_row==0):
 				grp = dpg.add_group(horizontal=True, tag=f'grp_packages_{pkg_group_index}')
 				pkg_group_index += 1
-			btn_package = dpg.add_button(tag=f'packages--{i}', label=f'{item}', user_data=['packages', item, multi_selection], callback=project_set_item, parent=grp)
+			btn_package = dpg.add_button(tag=f'packages--{i}', label=f'{item}', user_data=['packages', item, multi_selection], callback=project_set_item, parent=grp, width=packages_btn_width)
+			#with dpg.tooltip(dpg.last_item(), delay=0.5):
+			#	dpg.add_text(item)
 			dpg.bind_item_theme(btn_package, 'toogle_OFF')
+
+	dpg.add_spacer(height=10)
+
+	# OCIO
+	with dpg.collapsing_header(label='OCIO', default_open=True):
+		with dpg.group(horizontal=True):
+			dpg.add_text('Config:')
+			dpg.add_input_text(tag='ocio_config')
+			with dpg.file_dialog(tag='fd_ocio_config', width=650, height=400, show=False, callback=load_ocio_file):
+				dpg.add_file_extension('OCIO config file (*.ocio){.ocio}')
+			dpg.add_button(label='Open...', callback=lambda: dpg.show_item('fd_ocio_config'))
 
 	dpg.add_spacer(height=30)
 
@@ -491,14 +514,14 @@ utils.update_status_pos()
 
 # use render loop to fade info_box color (alpha)
 while dpg.is_dearpygui_running():
-    fade_speed = 0.75
-    info_box_color = dpg.get_item_configuration('info_box')['color']
-    info_box_alpha = info_box_color[3]*255
-    info_box_alpha -= fade_speed
-    if info_box_alpha<=0: info_box_alpha=0
-    info_box_color = [info_box_color[0]*255, info_box_color[1]*255, info_box_color[2]*255, info_box_alpha]
-    dpg.configure_item('info_box', color=info_box_color)
-    
-    dpg.render_dearpygui_frame()
+	fade_speed = 0.75
+	info_box_color = dpg.get_item_configuration('info_box')['color']
+	info_box_alpha = info_box_color[3]*255
+	info_box_alpha -= fade_speed
+	if info_box_alpha<=0: info_box_alpha=0
+	info_box_color = [info_box_color[0]*255, info_box_color[1]*255, info_box_color[2]*255, info_box_alpha]
+	dpg.configure_item('info_box', color=info_box_color)
+	
+	dpg.render_dearpygui_frame()
 
 dpg.destroy_context()

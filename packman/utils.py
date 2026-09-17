@@ -140,6 +140,8 @@ def format_config_display(config):
 		ret += '\n\t- '.join(config['packages'])
 	else:
 		ret += '(None)'
+	if 'ocio' in config.keys():
+		ret += f'\nOCIO config:\n\t{config["ocio"]}'
 
 	return ret
 
