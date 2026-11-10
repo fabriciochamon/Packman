@@ -284,6 +284,12 @@ def load_ocio_file(sender, data):
 	dpg.set_value('ocio_config', ocio)
 	glb['ocio']=ocio
 
+def set_ocio(sender, data):
+	global glb
+	ocio = data.replace('\\', '/')
+	dpg.set_value('ocio_config', ocio)
+	glb['ocio']=ocio
+
 # --------- CALLBACKS --------- #
 
 #dpg.show_style_editor()
@@ -431,7 +437,7 @@ with dpg.window(width=600, height=600, pos=(50,50), show=False, tag='add_project
 	with dpg.collapsing_header(label='OCIO', default_open=True):
 		with dpg.group(horizontal=True):
 			dpg.add_text('Config:')
-			dpg.add_input_text(tag='ocio_config')
+			dpg.add_input_text(tag='ocio_config', callback=set_ocio)
 			with dpg.file_dialog(tag='fd_ocio_config', width=650, height=400, show=False, callback=load_ocio_file):
 				dpg.add_file_extension('OCIO config file (*.ocio){.ocio}')
 			dpg.add_button(label='Open...', callback=lambda: dpg.show_item('fd_ocio_config'))
