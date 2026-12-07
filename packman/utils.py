@@ -101,7 +101,7 @@ def save_config(glb, prefs):
 		os.makedirs(configs_folder)
 	config_file = os.path.join(configs_folder, glb['name'].strip()+'.json')
 	config_file = config_file.replace(' ', '_')
-	if glb['ocio'].strip()=='': del glb['ocio']
+	if 'ocio' in glb.keys() and glb['ocio'].strip()=='': del glb['ocio']
 	with open(config_file, 'w') as f:
 		json.dump(glb, f, indent=4)
 
